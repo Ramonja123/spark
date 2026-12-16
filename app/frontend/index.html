@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrixBTP Analytics — Matériaux de construction au Maroc</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23257de0'/%3E%3Cpath d='M5 19h14M7 19v-7l5-3.5 5 3.5v7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css?v=3">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">PrixBTP Analytics</div>
+        <div class="brand-sub">Matériaux de construction · Maroc</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <a data-view="overview" class="active">
+        <svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Vue d'ensemble</a>
+      <a data-view="predict">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Tester le modèle</a>
+      <a data-view="simulate">
+        <svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Simulateur</a>
+      <a data-view="batch">
+        <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg>Exécution Spark</a>
+      <a data-view="estim">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></svg>Estimations 2020-22</a>
+      <a data-view="proj">
+        <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Projections 2023-28</a>
+      <a data-view="zones">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg>Zones de prix</a>
+    </nav>
+    <div class="stack-card">
+      <div class="stack-title">Architecture</div>
+      <div class="stack-row"><span class="dot ok"></span>Kafka → Spark Streaming</div>
+      <div class="stack-row"><span class="dot ok"></span>MinIO · Bronze / Silver / Gold</div>
+      <div class="stack-row"><span class="dot ok"></span>Spark MLlib · XGBoost</div>
+      <div class="stack-src">Source : <a href="https://data.gov.ma/data/fr/dataset?q=materiaux+construction" target="_blank">data.gov.ma</a></div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">Vue d'ensemble</h1>
+        <p id="page-sub" class="muted">Indicateurs clés issus de la couche Gold</p>
+      </div>
+      <div id="status" class="status-pill loading"><span class="dot"></span><span>Connexion au moteur Spark…</span></div>
+    </header>
+
+    <!-- ============ VUE D'ENSEMBLE ============ -->
+    <section id="view-overview" class="view active">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid g-2-1">
+        <div class="card">
+          <div class="card-head"><h3>Indice national des prix</h3><span class="muted small">base 100 en 2005 · moyenne des 75 villes</span></div>
+          <div class="chart h280"><canvas id="ch-indice"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Performance des modèles</h3><span class="muted small">erreur moyenne sur le prix, régions jamais vues</span></div>
+          <div class="seg" id="seg-periode"></div>
+          <div class="chart h240"><canvas id="ch-mape"></canvas></div>
+        </div>
+      </div>
+      <div class="grid g-1-1">
+        <div class="card">
+          <div class="card-head"><h3>Inflation annuelle par corps de métier</h3>
+            <select id="sel-corps-ov" class="select sm"></select></div>
+          <div class="chart h260"><canvas id="ch-corps"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Écarts territoriaux en 2019</h3><span class="muted small">% vs prix médian national</span></div>
+          <div class="chart h260"><canvas id="ch-ecarts"></canvas></div>
+        </div>
+      </div>
+      <div class="grid g-1-1">
+        <div class="card">
+          <div class="card-head"><h3>Tableau des métriques</h3><span class="muted small">validation croisée groupée par région (4 folds)</span></div>
+          <div class="table-wrap"><table id="tbl-metrics"></table></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Ce qui guide le modèle XGBoost</h3><span class="muted small">part du gain total</span></div>
+          <div id="importance" class="bars"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TESTER LE MODÈLE ============ -->
+    <section id="view-predict" class="view">
+      <div class="card filters">
+        <div class="field"><label>Région</label><select id="p-region" class="select"></select></div>
+        <div class="field"><label>Ville</label><select id="p-ville" class="select"></select></div>
+        <div class="field grow"><label>Matériau</label><select id="p-item" class="select"></select></div>
+        <div class="field"><label>Année</label><select id="p-annee" class="select"></select></div>
+        <button id="p-run" class="btn primary">
+          <svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>Lancer la prédiction</button>
+      </div>
+      <div id="p-empty" class="empty">
+        <div class="empty-ico">⚙︎</div>
+        <h3>Testez le modèle sur un cas réel</h3>
+        <p>Choisissez une ville, un matériau et une année. La plateforme compare le prix publié avec les prédictions de XGBoost et du pipeline Spark MLlib, obtenues <b>sans jamais avoir vu la région</b> de la ville pendant l'entraînement.</p>
+      </div>
+      <div id="p-result" class="hidden">
+        <div class="kpis" id="p-kpis"></div>
+        <div class="grid g-2-1">
+          <div class="card fill">
+            <div class="card-head"><h3 id="p-hist-title">Historique du prix</h3>
+              <span class="muted small">gros points : année testée</span></div>
+            <div class="chart"><canvas id="ch-hist"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Pourquoi cette prédiction ?</h3><span class="muted small">contributions XGBoost (SHAP)</span></div>
+            <div id="p-contrib" class="contrib"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Comparaison des modèles pour <span id="p-case"></span></h3><span id="p-timing" class="muted small"></span></div>
+          <div class="table-wrap"><table id="tbl-pred"></table></div>
+          <p class="note">« Test » = modèle entraîné sans la région de la ville (validation croisée). « Production » = modèle final entraîné sur toutes les régions, chargé depuis MinIO et exécuté en direct (XGBoost natif + Pipeline Spark MLlib).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SIMULATEUR ============ -->
+    <section id="view-simulate" class="view">
+      <div class="card filters">
+        <div class="field"><label>Ville</label><select id="s-ville" class="select"></select></div>
+        <div class="field grow"><label>Matériau</label><select id="s-item" class="select"></select></div>
+        <div class="field"><label>Année</label><select id="s-annee" class="select"></select></div>
+        <button id="s-reset" class="btn ghost">Réinitialiser</button>
+      </div>
+      <div class="grid g-1-1">
+        <div class="card">
+          <div class="card-head"><h3>Hypothèses du scénario</h3><span class="muted small">les valeurs initiales sont celles observées</span></div>
+          <div id="sliders"></div>
+        </div>
+        <div class="card sim-out">
+          <div class="card-head"><h3>Prix estimé</h3><span id="s-timing" class="muted small"></span></div>
+          <div class="sim-big">
+            <div>
+              <div class="muted small">Avec vos hypothèses</div>
+              <div class="hero" id="s-xgb">—</div>
+              <div id="s-xgb-var" class="delta"></div>
+            </div>
+            <div>
+              <div class="muted small">Situation observée</div>
+              <div class="hero alt" id="s-gbt">—</div>
+              <div id="s-gbt-var" class="muted small"></div>
+            </div>
+          </div>
+          <div id="s-impact" class="callout small"></div>
+          <div class="muted small" id="s-prev"></div>
+          <div class="card-head mt"><h3 class="h4">Facteurs déterminants</h3></div>
+          <div id="s-contrib" class="contrib compact"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ EXÉCUTION SPARK ============ -->
+    <section id="view-batch" class="view">
+      <div class="card filters">
+        <div class="field"><label>Région</label><select id="b-region" class="select"></select></div>
+        <div class="field"><label>Année</label><select id="b-annee" class="select"></select></div>
+        <div class="field grow"><label>Choc sur les tendances nationales : <b id="b-choc-val">0 %</b></label>
+          <input type="range" id="b-choc" min="-10" max="20" step="1" value="0"></div>
+        <label class="check" title="Exécute XGBoost dans chaque partition Spark (mapInPandas). Plus lent en local sous Windows : chaque tâche relance un processus Python.">
+          <input type="checkbox" id="b-distrib"> XGBoost distribué (mapInPandas)</label>
+        <button id="b-run" class="btn primary">
+          <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg>Exécuter le job Spark</button>
+      </div>
+      <div id="b-empty" class="empty">
+        <div class="empty-ico">⚡</div>
+        <h3>Scoring distribué avec Spark</h3>
+        <p>Le job lit la table <code>gold/features_ml</code>, applique un scénario de choc, exécute le <b>Pipeline MLlib GBT</b> puis <b>XGBoost dans chaque partition</b> (<code>mapInPandas</code>), joint les résultats de validation et agrège par ville.</p>
+      </div>
+      <div id="b-result" class="hidden">
+        <div class="kpis" id="b-kpis"></div>
+        <div class="grid g-2-1">
+          <div class="card">
+            <div class="card-head"><h3>Hausse prédite par ville</h3><span class="muted small">variation moyenne prédite vs observée</span></div>
+            <div class="chart h340"><canvas id="ch-batch"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Plan physique Spark</h3></div>
+            <pre id="b-plan" class="plan"></pre>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Résultats par ville</h3><button id="b-csv" class="btn ghost sm">Exporter CSV</button></div>
+          <div class="table-wrap tall"><table id="tbl-batch"></table></div>
+          <p class="note">Les hausses sont prédites par les modèles de production chargés depuis MinIO ; avec un choc ≠ 0, la variante XGBoost monotone est utilisée. Les MAPE proviennent de la validation croisée par région (prédictions hors-échantillon, sans choc).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ESTIMATIONS ============ -->
+    <section id="view-estim" class="view">
+      <div class="callout">
+        <b>Usage décisionnel.</b> Les fiches de <span id="e-regions"></span> s'arrêtent en 2019. Le modèle estime les prix 2020-2022 de leurs villes à partir des tendances observées dans les 9 autres régions.
+      </div>
+      <div class="kpis" id="e-kpis"></div>
+      <div class="grid g-1-2">
+        <div class="card">
+          <div class="card-head"><h3>Hausse estimée 2019 → 2022</h3><span class="muted small">cliquez une ville</span></div>
+          <div class="chart h460"><canvas id="ch-estim"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 id="e-title">Détail par matériau</h3>
+            <input id="e-search" class="select sm" placeholder="Filtrer un matériau…"></div>
+          <div class="table-wrap tall"><table id="tbl-estim"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROJECTIONS ============ -->
+    <section id="view-proj" class="view">
+      <div class="card filters">
+        <div class="field"><label>Ville</label><select id="j-ville" class="select"></select></div>
+        <div class="field grow"><label>Matériau</label><select id="j-item" class="select"></select></div>
+        <div class="field"><label>Horizon</label><select id="j-horizon" class="select"></select></div>
+        <div class="field" style="min-width:220px"><label>Scénario personnalisé : <b id="j-perso-val">+3,0 %/an</b></label>
+          <input type="range" id="j-perso" min="-5" max="15" step="0.5" value="3"></div>
+      </div>
+      <div class="callout small"><b>Projection conditionnelle.</b> Personne ne connaît l'inflation nationale future : chaque scénario fixe une hypothèse d'évolution nationale par matériau, et le modèle XGBoost (variante monotone) la traduit, année après année, en prix local en tenant compte de l'inertie, du niveau de prix et de la dynamique propres à la ville.</div>
+      <div class="kpis" id="j-kpis"></div>
+      <div class="grid g-2-1">
+        <div class="card fill">
+          <div class="card-head"><h3 id="j-title">Trajectoire du prix</h3><span class="muted small">historique publié (et estimé) puis projections</span></div>
+          <div class="chart"><canvas id="ch-proj"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Scénarios</h3></div>
+          <p class="note" style="margin:0 0 10px">Calme = rythme 2010-2019 · Tendance longue = 2006-2022 · Choc prolongé = rythme 2021-2022 se maintient. Survolez une ligne pour voir l'année historique de régime comparable utilisée par le modèle.</p>
+          <div class="table-wrap"><table id="tbl-scen"></table></div>
+        </div>
+      </div>
+      <div class="grid g-1-1">
+        <div class="card">
+          <div class="card-head"><h3 id="j-corps-title">Hausse cumulée par corps de métier</h3><span class="muted small">moyenne des matériaux de la ville</span></div>
+          <div class="chart h300"><canvas id="ch-proj-corps"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Prix projetés année par année</h3><button id="j-csv" class="btn ghost sm">Exporter CSV</button></div>
+          <div class="table-wrap"><table id="tbl-proj"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ZONES ============ -->
+    <section id="view-zones" class="view">
+      <div class="grid g-1-1">
+        <div class="card">
+          <div class="card-head"><h3>Carte des profils de villes</h3><span class="muted small">KMeans Spark MLlib · k = 6 · cliquez une zone</span></div>
+          <div class="chart h400"><canvas id="ch-zones"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 id="z-title">Zones homogènes de prix</h3></div>
+          <div id="z-cards" class="zone-cards"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 id="z-detail-title">Inflation 2005-2019 par corps de métier</h3></div>
+        <div class="chart h260"><canvas id="ch-zone-corps"></canvas></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>
